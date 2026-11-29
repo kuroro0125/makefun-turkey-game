@@ -8,9 +8,11 @@ import { VIEW_W, VIEW_H, STAGE_COUNT, SCORE, WORLD_VIEW_W } from './config.js';
 import { Input } from './input.js';
 import { SoundBank } from './audio.js';
 import { Particles } from './particles.js';
-import { buildStage, updateHazards, flameRect } from './world.js';
+import { buildStage, updateHazards, flameRect, updateMovingLogs } from './world.js';
 import { createTurkey, updateTurkey, hurtTurkey } from './turkey.js';
 import { createFarmer, updateFarmer } from './farmer.js';
+import { dropDecoy, updateDecoy, DECOY_PER_STAGE } from './decoy.js';
+import { createCook, updateCook } from './cook.js';
 import { updateKnives } from './projectiles.js';
 import { drawScene, BUTTONS } from './render.js';
 import { drawTitle, drawHelp, drawPause, drawEnd } from './screens.js';
@@ -19,7 +21,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 const g = {
-  state: 'title',           // title | help | playing | paused | stageclear | over
+  state: 'title',           // title | help | playing | paused | stageclear | game-over | win
   input: new Input(canvas),
   sound: new SoundBank(),
   particles: new Particles(),
@@ -27,6 +29,10 @@ const g = {
   stageIndex: 0,
   turkey: null,
   farmer: null,
+  cook: null,               // stage 3 only: Mrs Bramble, the pincer chaser
+  decoy: null,              // the active feather decoy, if one is rustling
+  decoysLeft: DECOY_PER_STAGE,
+  decoysFooled: 0,
   knives: [],
   cameraX: 0,
   score: 0,
@@ -44,7 +50,7 @@ const g = {
   lastTurkeyX: 0,
   best: loadBest(),         // {score, time} from localStorage, or null
   newBest: false,
-  endRun,
+  endRun: endGame,
 };
 
 // The replay hook: the best finished run (score, and its time) persists
@@ -77,6 +83,12 @@ function loadStage(index) {
   g.stage = buildStage(index);
   g.turkey = createTurkey(g.stage.turkeyStart);
   g.farmer = createFarmer(g.stage.farmerStart);
+  // Stage 3's pincer: the Cook patrols the last stretch before the gate.
+  g.cook = g.stage.cookPatrol
+    ? createCook(g.stage.cookPatrol.startX, g.stage.cookPatrol.minX, g.stage.cookPatrol.maxX)
+    : null;
+  g.decoy = null;
+  g.decoysLeft = DECOY_PER_STAGE;
   g.knives = [];
   g.cameraX = 0;
   g.lastTurkeyX = g.turkey.x;
@@ -90,17 +102,21 @@ function startRun() {
   g.newBest = false;
   g.cornEaten = 0;
   g.closeCalls = 0;
+  g.decoysFooled = 0;
   loadStage(0);
   g.state = 'playing';
   g.sound.gobble();
 }
 
-function endRun(won, cause) {
-  if (g.state === 'over') return;
+// The end of a run: victory (state 'win', the YOU WIN screen) or
+// defeat (state 'game-over', the GAME OVER screen). Both are drawn by
+// screens.js drawEnd and both offer restart / back-to-title.
+function endGame(won, cause) {
+  if (g.state === 'game-over' || g.state === 'win') return;
   g.won = won;
   g.endCause = cause;
   g.progress = (g.stageIndex + Math.min(1, g.turkey.x / g.stage.gateX)) / STAGE_COUNT;
-  g.state = 'over';
+  g.state = won ? 'win' : 'game-over';
   if (won) {
     g.score += SCORE.escapeBonus;
     g.sound.escapeFanfare();
@@ -109,8 +125,8 @@ function endRun(won, cause) {
   }
   saveBest();   // after the escape bonus lands, so the record is honest
 }
-// Defined before `g` uses it in its literal via hoisting of function endRun.
-g.endRun = endRun;
+// turkey.js reaches this through g.endRun (kept as the property name).
+g.endRun = endGame;
 
 function checkOvenHits() {
   const t = g.turkey;
@@ -126,8 +142,13 @@ function checkOvenHits() {
 function updatePlaying(dt) {
   g.elapsed += dt;
   g.bannerT = Math.max(0, g.bannerT - dt);
+  // The signature move: F drops a feather decoy (see decoy.js).
+  if (g.input.wasPressed('KeyF')) dropDecoy(g);
   updateTurkey(g, dt);
+  updateDecoy(g, dt);
   updateFarmer(g, dt);
+  if (g.cook) updateCook(g, dt);
+  updateMovingLogs(g.stage, dt);
   updateKnives(g, dt);
   updateHazards(g.stage, dt, g.sound);
   checkOvenHits();
@@ -150,7 +171,7 @@ function updatePlaying(dt) {
   if (g.turkey.x + g.turkey.w >= g.stage.gateX) {
     g.score += SCORE.stageClear;
     if (g.stageIndex >= STAGE_COUNT - 1) {
-      endRun(true, null);
+      endGame(true, null);
     } else {
       g.state = 'stageclear';
       g.stageClearT = 1.9;
@@ -204,7 +225,8 @@ function update(dt) {
         g.state = 'playing';
       }
       break;
-    case 'over':
+    case 'game-over':
+    case 'win':
       g.particles.update(dt, g.cameraX, VIEW_W);
       if (input.clickIn(BUTTONS.again.x, BUTTONS.again.y, BUTTONS.again.w, BUTTONS.again.h)) {
         g.sound.ensure(); g.sound.click(); startRun();
@@ -246,7 +268,8 @@ function draw() {
       drawScene(ctx, g);
       drawPause(ctx, g);
       break;
-    case 'over':
+    case 'game-over':
+    case 'win':
       drawScene(ctx, g);
       drawEnd(ctx, g);
       break;

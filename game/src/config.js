@@ -59,6 +59,7 @@ export const SCORE = {
   pie: 300,
   stageClear: 500,
   escapeBonus: 1000,
+  decoyFool: 150,                   // the farmer pounces on a feather decoy
 };
 
 export const STAGE_COUNT = 3;

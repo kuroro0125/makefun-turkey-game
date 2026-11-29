@@ -4,6 +4,7 @@
 // taking hits. Movement is shared with the farmer through moveActor.
 
 import { GRAVITY, GROUND_Y, TURKEY, SCORE } from './config.js';
+import { inRiver } from './world.js';
 
 // Shared platformer physics: gravity, floor, and solid AABB obstacles
 // that can be landed on, bumped into, or bonked from below.
@@ -109,7 +110,14 @@ export function updateTurkey(g, dt) {
   if (dir !== 0) t.facing = dir;
 
   const slowed = t.onGround && inSlowPatch(stage, t) ? 0.55 : 1;
-  let top = (t.crouching ? TURKEY.walkSpeed : TURKEY.runSpeed) * slowed;
+  // Wading the stage-2 river (on the riverbed, not up on a log) is the
+  // slowest ground in the game — the logs exist for a reason. Splashes
+  // sell it and warn the player they are losing time.
+  const wading = t.onGround && inRiver(stage, t) && (t.y + t.h) >= GROUND_Y - 2;
+  if (wading && Math.abs(t.vx) > 30 && Math.random() < 0.3) {
+    g.particles.dust(t.x + t.w / 2, t.y + t.h, 1);
+  }
+  let top = (t.crouching ? TURKEY.walkSpeed : TURKEY.runSpeed) * slowed * (wading ? 0.38 : 1);
 
   // Dash: a burst in the facing direction, paid from the stamina meter.
   // Locked briefly after being flushed out of a hiding spot.

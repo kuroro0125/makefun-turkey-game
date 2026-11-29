@@ -9,6 +9,11 @@
 // (orchard), 'counter' and 'shelf' (kitchen). All are solid AABBs the
 // actors can stand on; heights stay jumpable so no run can soft-lock.
 function obstacle(kind, x, w, h) { return { kind, x, y: 452 - h, w, h }; }
+// A drifting river log: a solid platform that slides back and forth
+// over the water (baseX is home; updateMovingLogs animates x).
+function logObstacle(x, range, speed, phase) {
+  return { kind: 'log', x, y: 452 - 16, w: 116, h: 16, baseX: x, range, speed, phase };
+}
 function hideSpot(kind, x, w) { return { kind, x, w }; }        // stand + crouch inside to vanish
 function slowPatch(kind, x, w) { return { kind, x, w }; }       // pumpkin patch / flour spill
 function pickup(kind, x, y) { return { kind, x, y, taken: false }; }
@@ -17,7 +22,7 @@ function oven(x) { return { kind: 'oven', x, w: 92, timer: Math.random() * 2, ph
 export const STAGES = [
   {
     name: 'Stage 1 — Pumpkin Hollow Farm',
-    sub: 'Dawn. The farmer has sharpened his knife. RUN.',
+    sub: 'Dawn. Hop the hay-bale maze, hide in the hay, RUN.',
     theme: 'farm',
     length: 2650,
     farmerSpeedScale: 0.94,
@@ -30,6 +35,8 @@ export const STAGES = [
       obstacle('crate', 816, 56, 108),
       obstacle('fence', 1180, 16, 52),
       obstacle('crate', 1560, 56, 54),
+      obstacle('haybale', 1660, 64, 46),
+      obstacle('haybale', 1748, 64, 46),
       obstacle('fence', 1900, 16, 62),
       obstacle('crate', 2180, 56, 54),
       obstacle('crate', 2236, 56, 54),
@@ -45,8 +52,9 @@ export const STAGES = [
   },
   {
     name: 'Stage 2 — The Orchard at Dusk',
-    sub: 'He found his throwing arm. Keep low, keep moving.',
+    sub: 'A river to cross: ride the drifting logs, or wade and lose time.',
     theme: 'orchard',
+    river: { x: 1520, w: 330 },
     length: 3250,
     farmerSpeedScale: 1.0,
     farmerKnifeScale: 1.0,
@@ -58,6 +66,8 @@ export const STAGES = [
       obstacle('fence', 1040, 16, 58),
       obstacle('barrel', 1330, 52, 62),
       obstacle('barrel', 1382, 52, 124),
+      logObstacle(1545, 55, 0.9, 0),
+      logObstacle(1700, 55, 0.9, 2.4),
       obstacle('stump', 1760, 62, 44),
       obstacle('fence', 2080, 16, 58),
       obstacle('barrel', 2400, 52, 62),
@@ -75,7 +85,8 @@ export const STAGES = [
   },
   {
     name: 'Stage 3 — The Kitchen of Doom',
-    sub: 'The oven is lit. The door to the woods is SO close.',
+    sub: 'The oven is lit — and Mrs Bramble guards the door. A pincer!',
+    cookPatrol: { minX: 1980, maxX: 2720, startX: 2620 },
     theme: 'kitchen',
     length: 3050,
     farmerSpeedScale: 1.06,
@@ -112,8 +123,30 @@ export function buildStage(index) {
     hideSpots: def.hideSpots.map((o) => ({ ...o })),
     pickups: def.pickups.map((o) => ({ ...o })),
     hazards: def.hazards.map((o) => ({ ...o })),
+    river: def.river ? { ...def.river } : null,
+    cookPatrol: def.cookPatrol ? { ...def.cookPatrol } : null,
+    time: 0,
     gateX: def.length - 130,
   };
+}
+
+// Is an actor's centre over the stage's river (stage 2 only)?
+export function inRiver(stage, a) {
+  if (!stage.river) return false;
+  const cx = a.x + a.w / 2;
+  return cx >= stage.river.x && cx <= stage.river.x + stage.river.w;
+}
+
+// Drifting logs: each log obstacle slides on a sine around its home x.
+// Actors standing on one are not carried (they must hop along), which
+// keeps the crossing a timing challenge rather than a free ride.
+export function updateMovingLogs(stage, dt) {
+  stage.time = (stage.time || 0) + dt;
+  for (const ob of stage.obstacles) {
+    if (ob.kind === 'log') {
+      ob.x = ob.baseX + Math.sin(stage.time * ob.speed + ob.phase) * ob.range;
+    }
+  }
 }
 
 // Updates oven hazards: idle -> warning glow -> flame jet -> cooldown.

@@ -9,6 +9,7 @@
 import { GROUND_Y, FARMER } from './config.js';
 import { moveActor, hurtTurkey } from './turkey.js';
 import { spawnKnife } from './projectiles.js';
+import { inRiver } from './world.js';
 
 export function createFarmer(x) {
   return {
@@ -24,6 +25,7 @@ export function createFarmer(x) {
     searchLookT: 0,           // timer for flipping his gaze while searching
     pokeT: 0,                 // wind-up timer while poking a hiding spot
     pokeWarned: false,        // the "he's poking…" tell shows once per poke
+    stunT: 0,                 // >0 while stunned (he pounced on a decoy)
   };
 }
 
@@ -91,12 +93,31 @@ export function updateFarmer(g, dt) {
   const f = g.farmer;
   const t = g.turkey;
   const stage = g.stage;
-  const sees = farmerCanSee(g);
   f.modeT += dt;
+
+  // Stunned: he pounced on a feather decoy and is standing in a pile of
+  // feathers wondering where dinner went. He does nothing at all.
+  if (f.stunT > 0) {
+    f.stunT -= dt;
+    f.vx = 0;
+    moveActor(f, stage, dt);
+    return;
+  }
+
+  // The feather decoy hijacks his brain: while one is rustling, every
+  // steering decision below aims at the decoy instead of the turkey.
+  const decoy = g.decoy && g.decoy.life > 0 ? g.decoy : null;
+  const prey = decoy || t;
+  if (decoy) {
+    f.lastSeenX = decoy.x;
+    if (f.mode === 'stalk') { f.mode = 'search'; f.modeT = 0; }
+    f.alert = Math.max(f.alert, 0.6);
+  }
+  const sees = decoy ? true : farmerCanSee(g);
 
   // --- Alert meter and mode transitions ---------------------------------
   if (sees) {
-    f.lastSeenX = t.x;
+    f.lastSeenX = prey.x;
     f.loseSightT = 0;
     if (f.mode !== 'chase') {
       f.alert += dt / FARMER.sightBuildTime * (stage.farmerSpeedScale > 1 ? 1.15 : 1);
@@ -125,15 +146,17 @@ export function updateFarmer(g, dt) {
   }
 
   // --- Movement per mode --------------------------------------------------
-  const speedScale = stage.farmerSpeedScale;
+  // Wading the stage-2 river slows his boots down just like the turkey's.
+  const speedScale = stage.farmerSpeedScale * (inRiver(stage, f) ? 0.55 : 1);
   let targetX = null;
   let speed = FARMER.patrolSpeed;
   if (f.mode === 'chase') {
-    // Cornering: he runs at an intercept point — where the turkey will
+    // Cornering: he runs at an intercept point — where the prey will
     // be, led by its velocity — not at the tail feathers it already left.
-    const dist = Math.abs((t.x + t.w / 2) - (f.x + f.w / 2));
-    const lead = Math.min(0.45, dist / 620) * t.vx;
-    targetX = t.x + Math.max(-190, Math.min(190, lead));
+    // (The prey is the turkey, or the feather decoy while one rustles.)
+    const dist = Math.abs((prey.x + prey.w / 2) - (f.x + f.w / 2));
+    const lead = Math.min(0.45, dist / 620) * (prey.vx || 0);
+    targetX = prey.x + Math.max(-190, Math.min(190, lead));
     speed = FARMER.chaseSpeed * speedScale;
   } else if (f.mode === 'search') {
     targetX = f.lastSeenX;
@@ -149,9 +172,9 @@ export function updateFarmer(g, dt) {
       f.pokeWarned = false;
     }
   } else {
-    // Stalk: always shambling toward the turkey's side of the world.
-    targetX = t.x - 60;
-    speed = FARMER.patrolSpeed * (f.alert > 0.25 ? 1.45 : 1);
+    // Stalk: always shambling toward the prey's side of the world.
+    targetX = prey.x - 60;
+    speed = FARMER.patrolSpeed * (f.alert > 0.25 ? 1.45 : 1) * (inRiver(stage, f) ? 0.55 : 1);
   }
 
   if (targetX !== null) {
@@ -177,7 +200,7 @@ export function updateFarmer(g, dt) {
     const dist = Math.abs((t.x + t.w / 2) - (f.x + f.w / 2));
     if (f.knifeT <= 0 && dist > FARMER.knifeMinRange && dist < FARMER.knifeMaxRange) {
       f.knifeT = FARMER.knifeCooldown * stage.farmerKnifeScale;
-      spawnKnife(g, f.x + f.w / 2 + f.facing * 20, f.y + 26, t);
+      spawnKnife(g, f.x + f.w / 2 + f.facing * 20, f.y + 26, prey);
       g.sound.knifeThrow();
     }
   } else {

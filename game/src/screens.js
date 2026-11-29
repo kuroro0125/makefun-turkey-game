@@ -68,12 +68,14 @@ export function drawTitle(ctx, g) {
   backdrop(ctx, g);
   ctx.save();
   ctx.textAlign = 'center';
-  // Hand-lettered style logo with a crust-brown shadow.
+  // Hand-lettered style logo with a crust-brown shadow, bobbing gently
+  // so the title screen breathes (the chase behind it is animated too).
+  const bobY = Math.sin(g.time * 2) * 4;
   ctx.font = 'bold 84px "Trebuchet MS", sans-serif';
   ctx.fillStyle = '#5d2c0d';
-  ctx.fillText('GOBBLE & GO!', VIEW_W / 2 + 4, 128 + 4);
+  ctx.fillText('GOBBLE & GO!', VIEW_W / 2 + 4, 128 + 4 + bobY);
   ctx.fillStyle = '#fff3d6';
-  ctx.fillText('GOBBLE & GO!', VIEW_W / 2, 128);
+  ctx.fillText('GOBBLE & GO!', VIEW_W / 2, 128 + bobY);
   ctx.font = 'bold 25px "Trebuchet MS", sans-serif';
   ctx.fillStyle = '#7a1f14';
   ctx.fillText('— The Great Turkey Escape —', VIEW_W / 2, 172);
@@ -116,7 +118,7 @@ export function drawTitle(ctx, g) {
   }
   ctx.font = '15px "Trebuchet MS", sans-serif';
   ctx.fillStyle = PALETTE.cream;
-  ctx.fillText('← → run · ↑ jump · ↓ crouch & hide · SHIFT dash · G gobble · P pause · M mute', VIEW_W / 2, 506);
+  ctx.fillText('← → run · ↑ jump · ↓ crouch & hide · SHIFT dash · F feather decoy · G gobble · P pause', VIEW_W / 2, 506);
   ctx.restore();
 }
 
@@ -144,8 +146,13 @@ export function drawHelp(ctx, g) {
     'KITCHEN:  ovens flash ! then belch flame. Do not be dinner.',
     'GOBBLE:  press G to taunt for +25… he WILL hear you. Gobbling',
     '        from a hiding spot gives you away completely!',
+    'DECOY:  press F to drop a FEATHER DECOY — he chases IT instead',
+    '        of you for a few seconds. Pounce = FOOLED bonus +150!',
+    '        Only 2 per stage. Stage 2 has a river (ride the logs!),',
+    '        and in stage 3 the COOK guards the door: a pincer!',
   ];
-  lines.forEach((line, i) => ctx.fillText(line, 196, 138 + i * 24));
+  ctx.font = '15.5px "Trebuchet MS", sans-serif';
+  lines.forEach((line, i) => ctx.fillText(line, 196, 132 + i * 20));
   ctx.restore();
   drawButton(ctx, BUTTONS.back, g.input);
 }
@@ -175,6 +182,9 @@ export function drawEnd(ctx, g) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.textAlign = 'center';
   if (g.won) {
+    ctx.font = 'bold 30px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#b7f0a8';
+    ctx.fillText('★ YOU WIN ★', VIEW_W / 2, 84);
     ctx.font = 'bold 58px "Trebuchet MS", sans-serif';
     ctx.fillStyle = '#ffe9a8';
     ctx.fillText('YOU ESCAPED!', VIEW_W / 2, 150);
@@ -184,6 +194,9 @@ export function drawEnd(ctx, g) {
     ctx.fillText('a free turkey, with every feather (mostly) intact.', VIEW_W / 2, 226);
     ctx.fillText('This bird lives to see Christmas.', VIEW_W / 2, 256);
   } else {
+    ctx.font = 'bold 30px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#ffb0a0';
+    ctx.fillText('— GAME OVER —', VIEW_W / 2, 84);
     ctx.font = 'bold 54px "Trebuchet MS", sans-serif';
     ctx.fillStyle = '#ff8a7a';
     const headline = g.endCause === 'oven' ? 'ROASTED!' : g.endCause === 'knife' ? 'CARVED!' : 'CAUGHT!';
@@ -204,7 +217,7 @@ export function drawEnd(ctx, g) {
   ctx.fillText(`FINAL SCORE  ${Math.floor(g.score)}`, VIEW_W / 2, 306);
   ctx.font = '17px "Trebuchet MS", sans-serif';
   ctx.fillStyle = PALETTE.cream;
-  ctx.fillText(`Time ${g.elapsed.toFixed(1)}s · Corn eaten ${g.cornEaten} · Close calls ${g.closeCalls}`, VIEW_W / 2, 338);
+  ctx.fillText(`Time ${g.elapsed.toFixed(1)}s · Corn eaten ${g.cornEaten} · Close calls ${g.closeCalls} · Farmers fooled ${g.decoysFooled || 0}`, VIEW_W / 2, 338);
   if (g.best) {
     ctx.font = 'bold 16px "Trebuchet MS", sans-serif';
     ctx.fillStyle = g.newBest ? '#ffe9a8' : '#d9c9a8';
