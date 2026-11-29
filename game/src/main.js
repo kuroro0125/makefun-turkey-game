@@ -277,6 +277,11 @@ function draw() {
   ctx.restore();
 }
 
+// Debug/testing hook: lets a headless play-test driver read live state
+// and start runs / load stages, so screenshots and smoke plays always
+// come from the real game state rather than a staged mock-up.
+window.__gobble = { g, startRun, loadStage };
+
 let lastTs = 0;
 function frame(ts) {
   const dt = Math.min(0.033, lastTs ? (ts - lastTs) / 1000 : 0.016);
