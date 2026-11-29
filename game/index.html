@@ -2,30 +2,83 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Gobble &amp; Go! — The Great Turkey Escape</title>
 <style>
   html, body { margin: 0; padding: 0; background: #2b1608; }
   body {
-    min-height: 100vh;
+    min-height: 100vh; min-height: 100dvh;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-family: "Trebuchet MS", "Segoe UI", sans-serif; color: #fff3d6;
     background: radial-gradient(ellipse at 50% 30%, #4a2408 0%, #2b1608 70%);
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  h1 { font-size: 17px; letter-spacing: 2px; margin: 10px 0 6px; color: #ffd9a0; font-weight: bold; }
+  h1 { font-size: 17px; letter-spacing: 2px; margin: 10px 0 6px; color: #ffd9a0; font-weight: bold; text-align: center; }
   canvas {
     width: min(96vw, 960px); height: auto; aspect-ratio: 960 / 540;
     border: 4px solid #8a4b2a; border-radius: 10px;
     box-shadow: 0 14px 44px rgba(0,0,0,0.55);
     background: #f4845f;
+    touch-action: none;
   }
-  p.hint { font-size: 13px; color: #d9b98a; margin: 8px 0 12px; text-align: center; }
+  p.hint { font-size: 13px; color: #d9b98a; margin: 8px 0 12px; text-align: center; padding: 0 8px; }
+
+  /* On-screen touch pad: hidden on desktop, shown on touch devices and
+     small viewports (and whenever a touch has actually been used). */
+  #touch-controls { display: none; }
+  @media (pointer: coarse), (max-width: 760px) {
+    #touch-controls { display: flex; }
+  }
+  body.has-touch #touch-controls { display: flex; }
+  #touch-controls {
+    width: min(96vw, 960px);
+    justify-content: space-between; align-items: stretch;
+    gap: 10px; margin: 10px 0 14px; padding: 0 2px;
+    box-sizing: border-box;
+  }
+  #touch-controls .cluster { display: flex; gap: 10px; }
+  #touch-controls button {
+    min-width: 62px; min-height: 58px; padding: 6px 10px;
+    font-family: inherit; font-size: 15px; font-weight: bold; line-height: 1.15;
+    color: #fff3d6; background: rgba(138,75,42,0.85);
+    border: 3px solid #c98a54; border-radius: 14px;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.35);
+    touch-action: none; cursor: pointer;
+  }
+  #touch-controls button.active { background: #c96f2e; transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+  #touch-controls button small { display: block; font-size: 10px; font-weight: normal; color: #ffd9a0; }
+
+  /* Phone portrait (e.g. 390x844): fill the width edge-to-edge, stack the
+     pad under the game, no desktop letterbox frame eating the screen. */
+  @media (max-width: 760px) {
+    body { justify-content: flex-start; }
+    h1 { font-size: 14px; margin: 8px 0 4px; }
+    canvas { width: 100vw; border-left: none; border-right: none; border-radius: 0; }
+    p.hint { display: none; }
+    #touch-controls { width: 100vw; padding: 0 8px; gap: 6px; }
+    #touch-controls .cluster { gap: 6px; }
+    #touch-controls button { min-width: 52px; min-height: 66px; padding: 4px 5px; font-size: 15px; }
+  }
 </style>
 </head>
 <body>
 <h1>GOBBLE &amp; GO! — THE GREAT TURKEY ESCAPE</h1>
 <canvas id="game" width="960" height="540"></canvas>
-<p class="hint">← → run · ↑ jump · ↓ crouch &amp; hide · SHIFT dash · F feather decoy · G gobble · P pause · M mute — click START THE ESCAPE or press Enter</p>
+<div id="touch-controls" aria-label="Touch controls">
+  <div class="cluster">
+    <button type="button" data-key="ArrowLeft" aria-label="Move left">◀<small>LEFT</small></button>
+    <button type="button" data-key="ArrowRight" aria-label="Move right">▶<small>RIGHT</small></button>
+    <button type="button" data-key="ArrowDown" aria-label="Crouch and hide">▼<small>HIDE</small></button>
+  </div>
+  <div class="cluster">
+    <button type="button" data-key="KeyF" aria-label="Drop feather decoy">🪶<small>DECOY</small></button>
+    <button type="button" data-key="ShiftLeft" aria-label="Dash">»<small>DASH</small></button>
+    <button type="button" data-key="ArrowUp" aria-label="Jump">▲<small>JUMP</small></button>
+  </div>
+</div>
+<p class="hint">← → run · ↑ jump · ↓ crouch &amp; hide · SHIFT dash · F feather decoy · G gobble · P pause · M mute — click START THE ESCAPE or press Enter · On touch screens use the on-screen buttons</p>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
