@@ -37,7 +37,19 @@ export class Particles {
   }
 
   popup(x, y, text, color = '#fff3d6') {
-    this.popups.push({ x, y, life: 0, text, color });
+    // Queue with a vertical slot: simultaneous popups (a decoy drop, the
+    // farmer's shout and the FOOLED bonus often land in the same second)
+    // used to stack on the exact same pixels and read as one smudge.
+    // Each new popup takes the next free slot above the previous one and
+    // starts a few frames later, so the stack reads top-to-bottom in the
+    // order the events happened.
+    const active = this.popups.filter((p) => p.life >= 0);
+    const slot = active.length % 4;
+    this.popups.push({
+      x, y: y - slot * 24, life: -slot * 0.12, text, color, slot,
+    });
+    // Never let a long chain bury the screen: drop the oldest beyond six.
+    if (this.popups.length > 6) this.popups.splice(0, this.popups.length - 6);
   }
 
   update(dt, cameraX, viewW) {
@@ -68,7 +80,7 @@ export class Particles {
       }
     }
     this.items = this.items.filter((p) => p.life < p.maxLife);
-    for (const p of this.popups) { p.life += dt; p.y -= 34 * dt; }
+    for (const p of this.popups) { p.life += dt; if (p.life > 0) p.y -= 34 * dt; }
     this.popups = this.popups.filter((p) => p.life < 1.15);
   }
 
@@ -91,6 +103,7 @@ export class Particles {
     ctx.font = 'bold 17px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'center';
     for (const p of this.popups) {
+      if (p.life < 0) continue;   // queued: waiting for its slot to clear
       ctx.globalAlpha = Math.max(0, 1 - p.life / 1.15);
       ctx.fillStyle = p.color;
       ctx.strokeStyle = 'rgba(60,30,5,0.85)';
